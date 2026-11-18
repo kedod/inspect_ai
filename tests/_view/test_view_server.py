@@ -827,6 +827,7 @@ def test_api_log_headers_forbidden() -> None:
     [
         pytest.param("-1", ["refresh-evals"], id="refresh"),
         pytest.param("9999999999999", [], id="no-refresh"),
+        pytest.param("", [], id="empty"),
     ],
 )
 def test_api_events(
@@ -841,6 +842,15 @@ def test_api_events_no_param(view_client: ViewTestClient) -> None:
     resp = view_client.request("GET", "/events")
     resp.raise_for_status()
     assert resp.json() == []
+
+
+@pytest.mark.parametrize("last_eval_time", ["abc", "1.5"])
+def test_api_events_rejects_a_non_integer(
+    view_client: ViewTestClient, last_eval_time: str
+) -> None:
+    resp = view_client.request("GET", f"/events?last_eval_time={last_eval_time}")
+    assert resp.status_code == 400
+    assert resp.json() == {"detail": "last_eval_time must be an integer"}
 
 
 @pytest.fixture
@@ -1398,6 +1408,19 @@ def test_api_header_only_large_threshold(view_client: ViewTestClient) -> None:
     )
     resp.raise_for_status()
     assert resp.json()["eval"]["task"] == "task"
+
+
+@pytest.mark.parametrize("header_only", ["abc", "1.5", ""])
+def test_api_header_only_rejects_a_non_integer(
+    view_client: ViewTestClient, header_only: str
+) -> None:
+    fname = "2025-01-01T00-00-00+00-00_task_taskid.eval"
+    write_eval_log(view_client.log_dir, fname)
+    resp = view_client.request(
+        "GET", view_client.log_url("logs", fname) + f"?header-only={header_only}"
+    )
+    assert resp.status_code == 400
+    assert resp.json() == {"detail": "header-only must be an integer"}
 
 
 def test_api_log_bytes_single_byte(view_client: ViewTestClient) -> None:

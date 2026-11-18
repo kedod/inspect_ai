@@ -20,6 +20,7 @@ from starlette.staticfiles import StaticFiles
 from starlette.status import (
     HTTP_204_NO_CONTENT,
     HTTP_304_NOT_MODIFIED,
+    HTTP_400_BAD_REQUEST,
     HTTP_403_FORBIDDEN,
     HTTP_404_NOT_FOUND,
     HTTP_502_BAD_GATEWAY,
@@ -151,6 +152,18 @@ class ReleasingStreamingResponse(StreamingResponse):
                     logger.warning("Failed to release response body", exc_info=True)
 
 
+def _int_query(value: str | None, name: str) -> int | None:
+    """An optional integer query parameter; 400 if it isn't one."""
+    if value is None:
+        return None
+    try:
+        return int(value)
+    except ValueError:
+        raise HTTPException(
+            status_code=HTTP_400_BAD_REQUEST, detail=f"{name} must be an integer"
+        ) from None
+
+
 def view_server_app(
     mapping_policy: FileMappingPolicy | None = None,
     access_policy: AccessPolicy | None = None,
@@ -250,7 +263,8 @@ def view_server_app(
     ) -> Response:
         file = normalize_uri(log)
         await _validate_read(request, file)
-        body, etag = await get_log_file(await _map_file(request, file), header_only)
+        header_only_mb = _int_query(header_only, "header-only")
+        body, etag = await get_log_file(await _map_file(request, file), header_only_mb)
         headers = {"ETag": etag} if etag is not None else {}
         return Response(content=body, media_type="application/json", headers=headers)
 
@@ -553,9 +567,10 @@ def view_server_app(
     async def api_events(
         last_eval_time: str | None = None,
     ) -> list[str]:
+        last = _int_query(last_eval_time or None, "last_eval_time")
         return (
             ["refresh-evals"]
-            if last_eval_time and view_last_eval_time() > int(last_eval_time)
+            if last is not None and view_last_eval_time() > last
             else []
         )
 

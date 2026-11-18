@@ -319,10 +319,8 @@ class LogPayload(NamedTuple):
     etag: str | None
 
 
-async def get_log_file(file: str, header_only_param: str | None) -> LogPayload:
+async def get_log_file(file: str, header_only_mb: int | None) -> LogPayload:
     """Read a log file and return its JSON bytes plus the optional ETag."""
-    # resolve header_only
-    header_only_mb = int(header_only_param) if header_only_param is not None else None
     header_only = resolve_header_only(file, header_only_mb)
 
     log: EvalLog | None = None
